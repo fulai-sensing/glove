@@ -861,6 +861,8 @@ window.FULAI_ZH = Object.freeze({
   "Method for receiving data broadcast by a third-party pose application over the network. The address and ports must match the sender.": "通过网络接收第三方姿态应用广播数据的方式。地址和端口必须与发送端一致。",
   "DOCUMENT LIBRARY": "文档库",
   "This guide brings together two product overviews and the complete FULAI user manual. The original documents are included below.": "本指南整合了两份产品概览和完整的 FULAI 用户手册，下方提供原始文档。",
+  "Tactile glove SDKs": "触觉采集手套 SDK",
+  "GitHub Releases · v1.0.1": "GitHub 发布页 · v1.0.1",
   "FULAI Glove Host Software": "FULAI 手套上位机软件",
   "Windows · Latest host software package": "Windows · 最新上位机软件包",
   "ZIP · Download from FULAI OSS": "ZIP · 从 FULAI OSS 下载",
