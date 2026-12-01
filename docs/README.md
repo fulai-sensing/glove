@@ -4,6 +4,14 @@ Open `index.html` directly in a browser, or publish this directory on any static
 
 ## Files
 
+### 从 OSS 更新手册与产品概览
+
+将 `downloads/` 中六份 Word 原件按现有文件名上传到 OSS 的 `fulai_sensing_glove/documents/`。英文文件为 `manual.docx`、`capacitive.docx` 和 `piezoresistive.docx`。中文文件为 `manual-zh.docx`、`capacitive-zh.docx` 和 `piezoresistive-zh.docx`。
+
+为这六个对象提供公开读取，并在 OSS 或 CDN 的 CORS 配置中允许网站来源使用 GET 和 HEAD。更新时覆盖对应语言的文件，如使用 CDN 缓存则刷新该对象。重新打开网页即可读取更新。Word 手册继续使用一级标题标记第 1 至 17 章和附录 A、B，截图使用内嵌 PNG、JPEG、GIF 或 WebP。产品概览按 Word 原顺序显示。
+
+在线阅读手册或产品概览时，浏览器按语言读取对应 DOCX，提取当前章节的文字、图片与表格。资料页检测到对象可读后会切换为 OSS 原件下载。离线或 OSS 读取失败时使用随网站发布的副本。首页、型号对比及其他综合说明仍由网站维护。
+
 - `index.html` — complete English content, with the two product overviews and all 17 manual chapters and two appendices.
 - `css/styles.css` — responsive layouts and print styles.
 - `js/app.js` — chapter navigation, local full-text search, image preview, clipboard actions, checklist, and print options.

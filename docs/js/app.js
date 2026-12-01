@@ -306,7 +306,7 @@
   $('#reset-checklist').addEventListener('click', () => { checkboxes.forEach(checkbox => { checkbox.checked = false; }); updateChecklist(); notify(t('Checklist reset for a new session')); });
   updateChecklist(false);
 
-  const calibrationPickers = $$('.calibration-downloads');
+  const calibrationPickers = $$('.calibration-downloads[data-oss-prefix]');
   const selectedCalibration = new Set();
   const calibrationCatalog = new Map();
   let catalogFiles = [];
@@ -559,4 +559,9 @@
     $('#toast').classList.remove('visible');
   });
   route(true);
+  window.addEventListener('fulai-documentchange', () => {
+    rebuildSearchIndex();
+    renderToc(activePage);
+    if (searchDialog.open) renderSearch();
+  });
 })();

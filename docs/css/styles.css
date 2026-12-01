@@ -2,6 +2,9 @@
 /* Calibration downloads follow the source document cards. */
 .calibration-downloads{margin:24px 0 28px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
 #sources .download-list{margin-bottom:14px}
+.word-source img{display:block;max-width:100%;height:auto;margin:1rem auto}
+.word-source td p{margin:.25rem 0}
+.word-source .table-wrap{max-width:100%;overflow-x:auto}
 #sources .calibration-downloads{margin-top:0}
 .calibration-download-heading{display:flex;align-items:center;gap:16px;padding:22px}
 .calibration-heading-copy{min-width:0}
