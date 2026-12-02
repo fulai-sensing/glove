@@ -5,12 +5,39 @@
   const get = id => picker.querySelector('#sdk-' + id);
   const search = get('search'), all = get('all'), selected = get('download');
   const bundle = get('bundle'), clear = get('clear'), t = window.FulaiI18n.t;
-  const rows = [...picker.querySelectorAll('.calibration-file')].map(row => {
+  const list = get('list'), refresh = get('refresh');
+  let rows = [], busy = false, loading = false, loaded = false, message = '';
+  function makeRow(file, previous) {
+    const row = get('row').content.firstElementChild.cloneNode(true);
     const box = row.querySelector('input'), link = row.querySelector('a');
-    box.hidden = false;
-    return {row, box, link, name: link.download, text: row.textContent.toLowerCase()};
-  });
-  let busy = false, message = '';
+    const basename = file.name.split('/').pop();
+    const match = /^fulai-tactile-sdk-v?(\d+(?:\.\d+)+)-([^-]+)-([^-]+)-(.+)\.zip$/i.exec(basename);
+    const detail = match ? match.slice(2).join(' · ') : 'ZIP';
+    row.querySelector('strong').textContent = file.name;
+    row.querySelector('small').textContent = detail;
+    const url = new URL(file.url);
+    if (file.etag || file.modified) url.searchParams.set('v', file.etag || file.modified);
+    link.href = url.href; link.download = basename;
+    link.querySelector('.sr-only').textContent = file.name;
+    box.checked = previous.get(file.name) === url.href;
+    box.onchange = changed;
+    return {row, box, link, name:file.name, version:match?.[1], text:(file.name + ' ' + detail).toLowerCase()};
+  }
+  async function load() {
+    if (busy || loading) return;
+    const previous = new Map(rows.filter(x => x.box.checked).map(x => [x.name, x.link.href]));
+    loading = true; loaded = false; rows = []; list.replaceChildren();
+    get('title').textContent = 'C++ SDK'; message = 'Refreshing file list…'; render();
+    try {
+      const files = await window.FulaiCalibrationCatalog.list({endpoint:picker.dataset.sdkEndpoint, prefix:picker.dataset.sdkPrefix, suffix:'.zip'});
+      rows = files.map(file => makeRow(file, previous));
+      const versions = new Set(rows.map(x => x.version));
+      if (versions.size === 1 && rows[0].version) get('title').textContent += ' v' + rows[0].version;
+      list.replaceChildren(...rows.map(x => x.row));
+      loaded = true; message = rows.length ? '' : 'No SDK packages in this folder yet.';
+    } catch { message = 'Could not load files. Check the connection and OSS list/CORS permissions, then refresh.'; }
+    finally { loading = false; render(); }
+  }
   function render() {
     const query = search.value.toLowerCase().trim().split(/\s+/);
     const count = rows.filter(x => x.box.checked).length;
@@ -20,15 +47,16 @@
     all.indeterminate = checked > 0 && checked < visible.length;
     all.disabled = busy || !visible.length;
     selected.disabled = clear.disabled = busy || !count;
-    bundle.disabled = busy;
-    get('empty').hidden = !!visible.length;
+    refresh.disabled = busy || loading;
+    bundle.disabled = busy || !rows.length;
+    list.hidden = !rows.length;
+    get('empty').hidden = !rows.length || !!visible.length;
     get('count').textContent = t('{count} selected · {visible} / {total} shown', {count,visible:visible.length,total:rows.length});
     selected.textContent = t('Download selected ({count})', {count});
     get('feedback').textContent = message ? t(message) : '';
   }
-  function changed() { if (!busy) message = ''; render(); }
+  function changed() { if (!busy && loaded && rows.length) message = ''; render(); }
   all.onchange = () => { rows.filter(x => !x.row.hidden).forEach(x => { x.box.checked = all.checked; }); changed(); };
-  rows.forEach(x => x.box.onchange = changed);
   search.oninput = changed;
   clear.onclick = () => { rows.forEach(x => { x.box.checked = false; }); changed(); };
   async function save(files) {
@@ -58,6 +86,9 @@
   bundle.onclick = () => save(rows);
   window.addEventListener('fulai-languagechange', render);
   get('local-hint').hidden = location.protocol !== 'file:';
-  get('toolbar').hidden = get('actions').hidden = false;
-  render();
+  if (location.protocol !== 'file:') {
+    refresh.hidden = get('toolbar').hidden = get('actions').hidden = false;
+    refresh.onclick = load;
+    load();
+  }
 })();

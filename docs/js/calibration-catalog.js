@@ -1,7 +1,7 @@
 /* Anonymous, read-only OSS ListObjectsV2 client. No keys or signing credentials. */
 (() => {
   'use strict';
-  function parsePage(xml, prefix, endpoint) {
+  function parsePage(xml, prefix, endpoint, suffix) {
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     const root = doc.documentElement;
     if (doc.querySelector('parsererror') || root.localName !== 'ListBucketResult') throw new Error('Invalid OSS listing');
@@ -11,7 +11,7 @@
     const files = [];
     for (const node of [...root.children].filter(item => item.localName === 'Contents')) {
       const key = decode(child(node, 'Key'));
-      if (!key.startsWith(prefix) || !/\.json$/i.test(key)) continue;
+      if (!key.startsWith(prefix) || !key.toLowerCase().endsWith(suffix)) continue;
       const name = key.slice(prefix.length);
       // Preserve subdirectories while excluding path traversal and unsafe ZIP entries.
       if (!name || /[\\\u0000-\u001f\u007f]/.test(name) || name.split('/').some(part => !part || part === '.' || part === '..')) continue;
@@ -27,7 +27,7 @@
     if (truncated === 'true' && !token) throw new Error('Missing OSS continuation token');
     return { files, token: truncated === 'true' ? token : '' };
   }
-  async function list({ endpoint, prefix }) {
+  async function list({ endpoint, prefix, suffix = '.json' }) {
     const base = new URL(endpoint);
     if (base.protocol !== 'https:' || !prefix || !prefix.endsWith('/')) throw new Error('Invalid OSS configuration');
     const files = new Map();
@@ -43,7 +43,7 @@
       if (token) url.searchParams.set('continuation-token', token);
       const response = await fetch(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(30000) });
       if (!response.ok) throw new Error(`OSS listing HTTP ${response.status}`);
-      const page = parsePage(await response.text(), prefix, base);
+      const page = parsePage(await response.text(), prefix, base, suffix);
       page.files.forEach(file => files.set(file.name, file));
       token = page.token;
       if (token && seenTokens.has(token)) throw new Error('Repeated OSS continuation token');

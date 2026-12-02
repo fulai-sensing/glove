@@ -863,6 +863,8 @@ window.FULAI_ZH = Object.freeze({
   "This guide brings together two product overviews and the complete FULAI user manual. The original documents are included below.": "本指南整合了两份产品概览和完整的 FULAI 用户手册，下方提供原始文档。",
   "Choose packages for your operating system, architecture and compiler.": "按操作系统、架构和编译器选择安装包。",
   "For ZIP bundles, open the published website. Local preview supports individual downloads.": "打包下载请打开已发布的网站；本地预览可以单独下载每个安装包。",
+  "No SDK packages in this folder yet.": "该目录暂无 SDK 安装包。",
+  "Open the published website to load SDK packages.": "请打开已发布的网站，读取 OSS 中的 SDK 安装包。",
   "Find SDK packages": "查找 SDK 安装包",
   "Search platform, compiler or filename...": "搜索平台、编译器或文件名…",
   "Available SDK packages": "可下载的 SDK 安装包",

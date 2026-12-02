@@ -3527,40 +3527,23 @@
               </svg></a></div>
           <section aria-labelledby="glove-sdk-title">
             <h2 id="glove-sdk-title">Tactile glove SDKs</h2>
-            <section class="calibration-downloads" id="sdk-picker" aria-labelledby="sdk-title">
+            <section class="calibration-downloads" id="sdk-picker" data-sdk-endpoint="https://oss.fulai.studio/" data-sdk-prefix="fulai_sensing_glove/cpp_sdk/" aria-labelledby="sdk-title">
               <div class="calibration-download-heading"><span class="card-icon" aria-hidden="true">&lt;/&gt;</span><div class="calibration-heading-copy">
-                <h3 id="sdk-title">C++ SDK v1.0.2</h3><p>Choose packages for your operating system, architecture and compiler.</p>
+                <h3 id="sdk-title" data-no-translate>C++ SDK</h3><p>Choose packages for your operating system, architecture and compiler.</p>
               </div></div>
               <div class="calibration-toolbar" id="sdk-toolbar" hidden>
                 <div class="calibration-search"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="sdk-search" type="search" aria-label="Find SDK packages" placeholder="Search platform, compiler or filename..."></div>
                 <div class="calibration-selection-bar"><label><input type="checkbox" id="sdk-all"><span>Select visible files</span></label><span id="sdk-count" role="status" data-no-translate></span></div>
               </div>
-              <div class="calibration-file-list" role="region" aria-label="Available SDK packages" tabindex="0">
+              <button type="button" class="calibration-clear" id="sdk-refresh" hidden>Refresh files</button>
+              <div class="calibration-file-list" id="sdk-list" role="region" aria-label="Available SDK packages" tabindex="0" hidden></div>
+              <template id="sdk-row">
                 <div class="calibration-file">
-                  <label><input type="checkbox" hidden><span><strong>fulai-tactile-sdk-1.0.2-Windows-x86_64-MSVC.zip</strong><small>Windows · x86_64 · MSVC</small></span></label>
-                  <a href="https://oss.fulai.studio/fulai_sensing_glove/cpp_sdk/fulai-tactile-sdk-1.0.2-Windows-x86_64-MSVC.zip" download="fulai-tactile-sdk-1.0.2-Windows-x86_64-MSVC.zip"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only">fulai-tactile-sdk-1.0.2-Windows-x86_64-MSVC.zip</span></a>
+                  <label><input type="checkbox"><span><strong></strong><small></small></span></label>
+                  <a><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only"></span></a>
                 </div>
-                <div class="calibration-file">
-                  <label><input type="checkbox" hidden><span><strong>fulai-tactile-sdk-1.0.2-Windows-x86_64-GNU.zip</strong><small>Windows · x86_64 · GNU</small></span></label>
-                  <a href="https://oss.fulai.studio/fulai_sensing_glove/cpp_sdk/fulai-tactile-sdk-1.0.2-Windows-x86_64-GNU.zip" download="fulai-tactile-sdk-1.0.2-Windows-x86_64-GNU.zip"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only">fulai-tactile-sdk-1.0.2-Windows-x86_64-GNU.zip</span></a>
-                </div>
-                <div class="calibration-file">
-                  <label><input type="checkbox" hidden><span><strong>fulai-tactile-sdk-1.0.2-Windows-arm64-MSVC.zip</strong><small>Windows · arm64 · MSVC</small></span></label>
-                  <a href="https://oss.fulai.studio/fulai_sensing_glove/cpp_sdk/fulai-tactile-sdk-1.0.2-Windows-arm64-MSVC.zip" download="fulai-tactile-sdk-1.0.2-Windows-arm64-MSVC.zip"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only">fulai-tactile-sdk-1.0.2-Windows-arm64-MSVC.zip</span></a>
-                </div>
-                <div class="calibration-file">
-                  <label><input type="checkbox" hidden><span><strong>fulai-tactile-sdk-1.0.2-Linux-x86_64-GNU.zip</strong><small>Linux · x86_64 · GNU</small></span></label>
-                  <a href="https://oss.fulai.studio/fulai_sensing_glove/cpp_sdk/fulai-tactile-sdk-1.0.2-Linux-x86_64-GNU.zip" download="fulai-tactile-sdk-1.0.2-Linux-x86_64-GNU.zip"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only">fulai-tactile-sdk-1.0.2-Linux-x86_64-GNU.zip</span></a>
-                </div>
-                <div class="calibration-file">
-                  <label><input type="checkbox" hidden><span><strong>fulai-tactile-sdk-1.0.2-Linux-x86_64-Clang.zip</strong><small>Linux · x86_64 · Clang</small></span></label>
-                  <a href="https://oss.fulai.studio/fulai_sensing_glove/cpp_sdk/fulai-tactile-sdk-1.0.2-Linux-x86_64-Clang.zip" download="fulai-tactile-sdk-1.0.2-Linux-x86_64-Clang.zip"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only">fulai-tactile-sdk-1.0.2-Linux-x86_64-Clang.zip</span></a>
-                </div>
-                <div class="calibration-file">
-                  <label><input type="checkbox" hidden><span><strong>fulai-tactile-sdk-1.0.2-Linux-arm64-GNU.zip</strong><small>Linux · arm64 · GNU</small></span></label>
-                  <a href="https://oss.fulai.studio/fulai_sensing_glove/cpp_sdk/fulai-tactile-sdk-1.0.2-Linux-arm64-GNU.zip" download="fulai-tactile-sdk-1.0.2-Linux-arm64-GNU.zip"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="sr-only">fulai-tactile-sdk-1.0.2-Linux-arm64-GNU.zip</span></a>
-                </div>
-              </div>
+              </template>
+              <noscript>Enable JavaScript to load SDK packages from OSS. / 请启用 JavaScript 读取 OSS 安装包。</noscript>
               <p class="calibration-empty" id="sdk-empty" hidden>No matching SDK packages.</p>
               <div class="calibration-download-actions" id="sdk-actions" hidden>
                 <button type="button" class="button primary" id="sdk-download" data-no-translate disabled>Download selected</button>
@@ -3568,7 +3551,7 @@
                 <button type="button" class="calibration-clear" id="sdk-clear">Clear selection</button>
               </div>
               <p class="calibration-download-hint">One package downloads unchanged; multiple packages download together as one ZIP.</p>
-              <p class="calibration-download-hint" id="sdk-local-hint" hidden>For ZIP bundles, open the published website. Local preview supports individual downloads.</p>
+              <p class="calibration-download-hint" id="sdk-local-hint" hidden>Open the published website to load SDK packages.</p>
               <p class="calibration-download-hint calibration-download-status" id="sdk-feedback" role="status" data-no-translate></p>
             </section>
             <div class="download-list">

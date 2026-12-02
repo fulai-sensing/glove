@@ -4,6 +4,12 @@ Open `index.html` directly in a browser, or publish this directory on any static
 
 ## Files
 
+### 从 OSS 更新 C++ SDK
+
+把公开发布的 ZIP 放入 `fulai_sensing_glove/cpp_sdk/`。网页加载时自动读取目录，也可点击“刷新列表”。子目录中的 ZIP 也会显示；同一目录保留多个版本时会全部列出。沿用 `fulai-tactile-sdk-版本号-系统-架构-编译器.zip` 命名可识别版本和平台；所有包均为同一可识别版本时，标题显示该版本。其他 ZIP 按原名展示，不猜测版本。
+
+首次上线：发布更新后的 `docs/`，将 `ops/sdk-public-read-policy.json` 的两个 Statement 合并进对应 bucket 的现有策略（不要覆盖其他授权），并允许网站来源跨域 GET。该示例只允许列举上述前缀和下载其中对象，不开放全桶列表或上传权限。若使用 CDN，需转发查询参数且不缓存目录清单；若覆盖同名包，请确保 CDN 按版本查询参数区分缓存或刷新该对象。目录请求失败时不会回退到过期链接。
+
 ### 从 OSS 更新手册与产品概览
 
 将 `downloads/` 中六份 Word 原件按现有文件名上传到 OSS 的 `fulai_sensing_glove/documents/`。英文文件为 `manual.docx`、`capacitive.docx` 和 `piezoresistive.docx`。中文文件为 `manual-zh.docx`、`capacitive-zh.docx` 和 `piezoresistive-zh.docx`。
