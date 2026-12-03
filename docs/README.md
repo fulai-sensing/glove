@@ -14,7 +14,7 @@ Open `index.html` directly in a browser, or publish this directory on any static
 
 将 `downloads/` 中六份 Word 原件按现有文件名上传到 OSS 的 `fulai_sensing_glove/documents/`。英文文件为 `manual.docx`、`capacitive.docx` 和 `piezoresistive.docx`。中文文件为 `manual-zh.docx`、`capacitive-zh.docx` 和 `piezoresistive-zh.docx`。
 
-网站发布本次更新后，六份 Word 即为在线正文的维护来源，不需要后台或额外的 JSON 清单。浏览器一次加载当前语言的三份文档，更新全部章节、目录、全文搜索、图片、表格、首页文档摘要、产品卡片、型号对比、版本信息和下载链接。新增或删除的手册章节会同步到目录，已删除章节不继续显示旧正文。网站通用操作提示、品牌和导航框架仍由网页维护。
+网站发布本次更新后，六份 Word 即为在线正文的维护来源，不需要后台或额外的 JSON 清单。浏览器一次加载当前语言的三份文档，更新全部章节、页内目录、全文搜索、图片、表格、首页文档摘要、产品卡片、型号对比、版本信息和下载链接。侧栏沿用原有分组、名称、图标、顺序和“入门”标记；新增的手册章节放入末尾的“补充章节”，没有新增章节时不显示此分组。原有章节被删除后仍保留熟悉的导航入口，页面提示该章节已不在当前手册中，不继续显示旧正文；补充章节删除后移除对应入口。网站通用操作提示、品牌和导航框架仍由网页维护。
 
 为这六个对象提供公开读取；`ops/documents-public-read-policy.json` 给出仅允许读取文档目录的策略示例，将其中 Statement 合并进 bucket 现有策略。此功能不需要列举 bucket，也不需要前端访问密钥。在 OSS / CDN 的 CORS 配置中允许实际网站来源使用 GET、HEAD，并暴露 `ETag`、`Last-Modified`。暴露响应头可避免未变化的文件重复下载；无法读取这些头时会下载并比较内容。
 

@@ -82,6 +82,7 @@ test('All sections, new chapters, search, summaries, specifications and download
   assert.equal(await page.locator('#manual-chapter-18').count(), 0);
   assert.doesNotMatch(await page.locator('#quick-start').textContent(), /English quick start/);
   assert.equal(await page.locator('#document-manual-nav a[href="#quick-start"]').count(), 0);
+  assert.equal(await page.locator('.sidebar a[data-page="quick-start"]').isVisible(), true, 'Familiar navigation stays available for removed chapters');
   assert.match(await page.locator('#csv').textContent(), /UNVISITED_SEARCH_TOKEN_1.1.8/);
   assert.match(await page.locator('#comparison').textContent(), /1234/);
   assert.match(await page.locator('.version-badge').textContent(), /1.1.8/);
@@ -173,11 +174,31 @@ test('Automatic sixty-second checks still update when HEAD is unavailable', asyn
 });
 
 test('The six existing Word files render images, tables and navigation in both languages', async t => {
-  const { page } = await open(t, { real: true, hash: '#calibration' });
+  const { page, context } = await open(t, { real: true, hash: '#calibration' });
+  const baseline = await context.newPage();
+  await baseline.route('**/js/oss-documents.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
+  await baseline.goto('https://fixture.test/index.html#calibration');
+  const navigationSnapshot = current => current.locator('.sidebar .nav-group').evaluateAll(groups => groups.map(group => ({
+    title: group.querySelector('p').textContent.trim(),
+    hidden: group.hidden,
+    links: [...group.querySelectorAll('a')].map(link => ({
+      id: link.dataset.page,
+      text: link.textContent.replace(/\s+/g, ' ').trim(),
+      href: link.getAttribute('href'),
+      hidden: link.hidden,
+      icon: link.querySelector('svg')?.outerHTML,
+      badge: link.querySelector('.nav-badge')?.textContent
+    }))
+  })));
   for (const lang of ['en', 'zh']) {
-    if (lang === 'zh') { await page.selectOption('#language-mode', lang); await settled(page); }
+    if (lang === 'zh') {
+      await page.selectOption('#language-mode', lang);
+      await baseline.selectOption('#language-mode', lang);
+      await settled(page);
+    }
     assert.match(await page.locator('#document-sync-status').textContent(), /3\/3/);
-    assert.ok(await page.locator('#document-manual-nav a').count() >= 20);
+    assert.equal(await page.locator('#document-manual-nav').count(), 0, 'Existing documents use the original grouped navigation');
+    assert.deepEqual(await navigationSnapshot(page), await navigationSnapshot(baseline), 'Groups, order, labels, icons and badges match the previous layout');
     assert.ok(await page.locator('.word-source img').count() > 10);
     assert.match(await page.locator('#comparison').textContent(), /290/);
     assert.match(await page.locator('#comparison').textContent(), /562/);

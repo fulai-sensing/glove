@@ -16,6 +16,7 @@
   const generated = new Set();
   const hiddenNotes = new Set();
   const manualLinks = [...document.querySelectorAll('.sidebar [data-page]')].filter(link => document.getElementById(link.dataset.page)?.dataset.source === 'manual');
+  const existingChapters = new Set(manualLinks.map(link => link.dataset.page));
   const clean = text => text.replace(/\s+/g, ' ').trim();
   const say = (zh, en) => window.FulaiI18n.language === 'zh' ? zh : en;
   const urlFor = (name, lang) => base + name + (lang === 'zh' ? '-zh' : '') + '.docx';
@@ -253,15 +254,16 @@
     const ids = new Set(contents.keys());
     if (name === 'manual') {
       for (const page of [...generated]) if (!ids.has(page.id)) { page.remove(); generated.delete(page); }
-      manualLinks.forEach(link => { link.hidden = true; });
-      document.querySelectorAll('.sidebar .nav-group').forEach(group => {
-        if ([...group.querySelectorAll('a')].every(link => link.hidden)) group.hidden = true;
-      });
       manualNav?.remove();
-      manualNav = node('div', '', 'nav-group');
-      manualNav.id = 'document-manual-nav';
-      manualNav.append(node('p', labels().manual));
-      document.querySelector('.sidebar nav').append(manualNav);
+      manualNav = null;
+      // Keep the familiar grouped navigation, including its labels, icons and badges.
+      // Only chapters without an existing destination need an additional entry.
+      if ([...ids].some(id => !existingChapters.has(id))) {
+        manualNav = node('div', '', 'nav-group');
+        manualNav.id = 'document-manual-nav';
+        manualNav.append(node('p', say('补充章节', 'Additional chapters')));
+        document.querySelector('.sidebar nav').append(manualNav);
+      }
       // Removed chapters must not continue showing obsolete bundled text.
       for (const page of document.querySelectorAll('[data-source="manual"].doc-page')) {
         if (!ids.has(page.id)) {
@@ -309,8 +311,11 @@
           present.add(item.id);
         }
       }
-      if (name === 'manual') {
-        const link = node('a', title);
+      if (name === 'manual' && !existingChapters.has(id)) {
+        const link = node('a');
+        const icon = manualLinks.find(item => item.dataset.page === 'introduction')?.querySelector('svg');
+        if (icon) link.append(icon.cloneNode(true));
+        link.append(node('span', title));
         link.href = '#' + id;
         link.dataset.page = id;
         manualNav.append(link);
@@ -468,8 +473,6 @@
     for (const page of generated) page.remove();
     generated.clear();
     manualNav?.remove();
-    manualLinks.forEach(link => { link.hidden = false; });
-    document.querySelectorAll('.sidebar .nav-group').forEach(group => { group.hidden = false; });
     for (const state of states.values()) release(state.data);
     states.clear();
     changed();
