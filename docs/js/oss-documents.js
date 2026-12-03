@@ -52,7 +52,7 @@
       if (parsed.querySelector('parsererror')) throw Error('Invalid Word XML');
       return parsed;
     }
-    const [doc, styles, rels] = await Promise.all([xml('word/document.xml'), xml('word/styles.xml', true), xml('word/_rels/document.xml.rels', true)]);
+    const [doc, styles, rels, numbering] = await Promise.all([xml('word/document.xml'), xml('word/styles.xml', true), xml('word/_rels/document.xml.rels', true), xml('word/numbering.xml', true)]);
     const styleMap = new Map(descendants(styles, 'style').map(style => [style.getAttributeNS(w, 'styleId'), style]));
     function styleLevel(id, seen = new Set()) {
       if (!id || seen.has(id)) return undefined;
@@ -96,7 +96,19 @@
         }
       }
       if (!sections.has(section)) sections.set(section, []);
-      sections.get(section).push({ block, level });
+      const numPr = descendants(block, 'numPr')[0];
+      const numId = numPr && descendants(numPr, 'numId')[0]?.getAttributeNS(w, 'val');
+      const listLevel = numPr && descendants(numPr, 'ilvl')[0]?.getAttributeNS(w, 'val') || '0';
+      let list;
+      if (block.localName === 'p' && level == null && numId && numId !== '0') {
+        const num = descendants(numbering, 'num').find(item => item.getAttributeNS(w, 'numId') === numId);
+        const abstractId = num && descendants(num, 'abstractNumId')[0]?.getAttributeNS(w, 'val');
+        const abstract = descendants(numbering, 'abstractNum').find(item => item.getAttributeNS(w, 'abstractNumId') === abstractId);
+        const definition = abstract && descendants(abstract, 'lvl').find(item => item.getAttributeNS(w, 'ilvl') === listLevel);
+        const format = definition && descendants(definition, 'numFmt')[0]?.getAttributeNS(w, 'val');
+        list = { id: numId, depth: Number(listLevel), bullet: format === 'bullet' };
+      }
+      sections.get(section).push({ block, level, list });
     }
     if (!descendants(doc, 't').some(t => t.textContent.trim())) throw Error('Empty document');
     const paragraphs = blocks.filter(block => block.localName === 'p').map(block => clean(words(block))).filter(Boolean);
@@ -120,14 +132,23 @@
       const wrap = document.createElement('div');
       wrap.className = 'table-wrap';
       const table = wrap.appendChild(document.createElement('table'));
+      const rows = children(block, 'tr');
+      const head = table.createTHead();
       const body = table.createTBody();
-      for (const row of children(block, 'tr')) {
-        const tr = body.insertRow();
+      for (const [index, row] of rows.entries()) {
+        const tr = (index === 0 ? head : body).insertRow();
         for (const cell of children(row, 'tc')) {
-          const td = tr.insertCell();
+          const td = document.createElement(index === 0 ? 'th' : 'td');
+          if (index === 0) td.scope = 'col';
+          tr.append(td);
           td.colSpan = Number(descendants(cell, 'gridSpan')[0]?.getAttributeNS(w, 'val')) || 1;
-          for (const part of cell.children) {
-            if (['p', 'tbl'].includes(part.localName)) td.append(await renderBlock(part, undefined, images));
+          const parts = [...cell.children].filter(part => ['p', 'tbl'].includes(part.localName));
+          for (const [partIndex, part] of parts.entries()) {
+            const rendered = await renderBlock(part, undefined, images);
+            if (rendered.nodeName === 'P') {
+              if (partIndex) td.append(document.createElement('br'));
+              td.append(...rendered.childNodes);
+            } else td.append(rendered);
           }
         }
       }
@@ -136,7 +157,19 @@
     const tag = level == null ? 'p' : 'h' + Math.min(4, Number(level) + 2);
     const line = document.createElement(tag);
     for (const item of block.getElementsByTagName('*')) {
-      if (item.localName === 't') line.append(item.textContent);
+      if (item.localName === 't') {
+        const run = item.parentElement;
+        const properties = children(run, 'rPr')[0];
+        const enabled = tag => {
+          const setting = properties && children(properties, tag)[0];
+          return setting && !['0', 'false', 'off', 'none'].includes(setting.getAttributeNS(w, 'val'));
+        };
+        let text = document.createTextNode(item.textContent);
+        for (const [property, tag] of [['b', 'strong'], ['i', 'em']]) {
+          if (enabled(property)) { const wrap = document.createElement(tag); wrap.append(text); text = wrap; }
+        }
+        line.append(text);
+      }
       else if (item.localName === 'br') line.append(document.createElement('br'));
       else if (item.localName === 'tab') line.append(' ');
       else if (item.localName === 'blip') {
@@ -155,6 +188,23 @@
         img.alt = descendants(frame, 'docPr')[0]?.getAttribute('descr') || '';
         line.append(img);
       }
+    }
+    if (line.querySelector('img')) {
+      const result = document.createDocumentFragment();
+      const images = [...line.querySelectorAll('img')];
+      images.forEach(img => img.remove());
+      if (line.textContent.trim()) result.append(line);
+      for (const img of images) {
+        const figure = node('figure', '', 'figure');
+        const link = node('a', '', 'image-link');
+        link.href = img.src;
+        link.setAttribute('aria-label', say('放大图片', 'Enlarge image'));
+        link.append(img, node('span', say('放大', 'Enlarge'), 'image-zoom'));
+        figure.append(link);
+        if (img.alt) figure.append(node('figcaption', img.alt));
+        result.append(figure);
+      }
+      return result;
     }
     return line;
   }
@@ -218,7 +268,7 @@
   refresh.type = 'button';
   refresh.id = 'document-refresh';
   toolbar.append(status, refresh);
-  document.querySelector('.breadcrumb').after(toolbar);
+  document.querySelector('#sources .lead').after(toolbar);
   let revision = 0, controller, busy = false;
   function showStatus() {
     refresh.textContent = say('检查更新', 'Check for updates');
@@ -235,9 +285,61 @@
     const contents = new Map();
     for (const [id, blocks] of data.sections) {
       const content = node('div', '', 'word-source');
-      for (const { block, level } of blocks) {
-        const part = await renderBlock(block, level, data.images);
+      const lists = [];
+      for (const { block, level, list } of blocks) {
+        const product = ['capacitive', 'piezoresistive'].includes(id);
+        if (product && /^(?:电容式系列|压阻式系列|触觉数据采集手套|Capacitive\s+Series|Piezoresistive\s+Series|Tactile Data Acquisition Glove)$/i.test(clean(words(block)))) continue;
+        if (product && block.localName === 'tbl' && children(block, 'tr').length === 2 && /Hz/i.test(words(block))) continue;
+        // The existing page heading already supplies the chapter title.
+        if (data.titles.has(id) && level === '0' && clean(words(block)) === data.titles.get(id)) continue;
+        const adjustedLevel = data.titles.has(id) && level != null ? String(Math.max(0, Number(level) - 1)) : level;
+        const part = await renderBlock(block, adjustedLevel, data.images);
+        if (list && part.nodeName === 'P') {
+          const depth = Math.min(list.depth, lists.length, 8);
+          lists.length = Math.min(lists.length, depth + 1);
+          if (!lists[depth] || lists[depth].dataset.listId !== list.id || lists[depth].tagName !== (list.bullet ? 'UL' : 'OL')) {
+            lists[depth] = node(list.bullet ? 'ul' : 'ol', '', list.bullet ? 'bullet-list' : 'steps');
+            lists[depth].dataset.listId = list.id;
+            (depth ? lists[depth - 1].lastElementChild : content).append(lists[depth]);
+          }
+          const item = node('li');
+          item.append(...part.childNodes);
+          lists[depth].append(item);
+          continue;
+        }
+        lists.length = 0;
+        if (part.nodeName === 'P' && /^(?:图\s*\d|Figure\s+\d)/i.test(part.textContent.trim()) && content.lastElementChild?.matches('.figure')) {
+          const figure = content.lastElementChild;
+          figure.querySelector('figcaption')?.remove();
+          const caption = node('figcaption');
+          caption.append(...part.childNodes);
+          figure.append(caption);
+          continue;
+        }
         if (part.textContent.trim() || part.querySelector('img')) content.append(part);
+      }
+      if (['capacitive', 'piezoresistive'].includes(id)) {
+        const lead = content.querySelector('p');
+        if (lead && lead.textContent.length < 140) lead.classList.add('lead');
+        // Reuse the old two-column capability and product image components.
+        for (const heading of [...content.querySelectorAll(':scope > h2')]) {
+          if (!/核心能力|capabilities/i.test(heading.textContent)) continue;
+          const grid = node('div', '', 'capabilities');
+          let next = heading.nextElementSibling, section;
+          while (next && next.tagName !== 'H2') {
+            const following = next.nextElementSibling;
+            if (next.tagName === 'H3') { section = node('section'); grid.append(section); }
+            if (section) section.append(next);
+            next = following;
+          }
+          if (grid.childElementCount) heading.after(grid);
+        }
+        const productImages = [...content.querySelectorAll(':scope > .figure')].slice(0, 2);
+        if (productImages.length === 2) {
+          const layout = node('div', '', 'product-layout');
+          productImages[0].before(layout);
+          layout.append(...productImages);
+        }
       }
       if (id === 'checklist') makeChecklist(content, lang);
       [...content.querySelectorAll('h2,h3,h4')].forEach((heading, index) => {
@@ -281,14 +383,16 @@
         document.getElementById('sources').before(page);
         generated.add(page);
       }
-      const title = data.titles.get(id) || (id === 'introduction' ? say('手册简介与文档信息', 'Introduction and document information') : labels()[name]);
-      page.dataset.title = title;
-      const heading = node('header', '', 'page-heading');
-      const h1 = node('h1', title);
-      h1.tabIndex = -1;
-      heading.append(h1, node('p', metadata(data), 'subtle'));
       const savedElement = selector => (originals.get(page) || []).filter(item => item.nodeType === Node.ELEMENT_NODE)
         .map(item => item.matches(selector) ? item : item.querySelector(selector)).find(Boolean);
+      const templateHeading = savedElement('.page-heading') || page.querySelector('.page-heading');
+      const title = templateHeading?.querySelector('h1')?.textContent || data.titles.get(id) || labels()[name];
+      page.dataset.title = title;
+      const heading = templateHeading?.cloneNode(true) || node('header', '', 'page-heading');
+      if (!heading.querySelector('h1')) {
+        heading.append(node('span', labels()[name], 'eyebrow'), node('h1', title));
+        heading.querySelector('h1').tabIndex = -1;
+      }
       const widget = page.querySelector('.calibration-downloads') || savedElement('.calibration-downloads');
       const host = id === 'installation' ? (page.querySelector('a[download]') || savedElement('a[download]'))?.cloneNode(true) : null;
       const footer = node('footer', '', 'article-footer');
@@ -334,63 +438,108 @@
     card.download = urlFor(name, lang).split('/').pop();
   }
 
+  function originalCopy(target) {
+    const copy = target.cloneNode(false);
+    copy.append(...(originals.get(target) || [...target.childNodes]).map(child => child.cloneNode(true)));
+    return copy;
+  }
+  function setMetric(target, value) {
+    if (!target) return;
+    const copy = originalCopy(target);
+    const first = [...copy.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
+    if (first) first.textContent = value + (copy.querySelector('small') ? ' ' : '');
+    replace(target, ...copy.childNodes);
+  }
+  function productMetrics(data) {
+    const find = pattern => [...data?.specs.values() || []].find(item => pattern.test(item.label))?.value || '';
+    const quantity = (text, unit) => text.match(new RegExp('([<>≤≥]?\\s*\\d+(?:\\.\\d+)?)\\s*' + unit, 'i'))?.[1]?.replace(/\s+/g, ' ').trim() || '';
+    const regions = find(/^(?:sensing regions|感知区域)$/i).match(/\d+/g);
+    return {
+      points: find(/sensing points|感知点数/i).match(/\d+/)?.[0] || '',
+      rate: quantity(find(/sampling rate|采样率/i), 'Hz'),
+      threshold: quantity(find(/minimum detectable normal force|最小可检测法向力/i), 'N'),
+      spatial: quantity(find(/spatial resolution|空间分辨率/i), 'mm'),
+      weight: quantity(find(/glove weight|手套重量/i), 'g'),
+      regions: regions?.length && regions.length <= 3 ? String(regions.reduce((sum, n) => sum + Number(n), 0)) : ''
+    };
+  }
+
   function renderDerived() {
     const available = documents.filter(name => states.get(name)?.data);
     if (!available.length) return;
     const manualData = states.get('manual')?.data;
     if (manualData) {
       replace(document.querySelector('.version-badge'), node('span', [labels().manual, manualData.version].filter(Boolean).join(' ')));
-      replace(document.querySelector('.hero-copy > p'), node('span', manualData.summary));
     }
-    const stats = documents.map(name => {
-      const data = states.get(name)?.data;
-      const stat = node('div');
-      stat.append(node('strong', labels()[name]), node('span', data ? metadata(data) || say('已同步', 'Synced') : say('网站随附副本', 'Bundled copy')));
-      return stat;
-    });
-    replace(document.querySelector('.overview-stats'), ...stats);
+    // Keep the original hero, three product indicators and compact card layout.
+    // Only measured values change; Word cover paragraphs are not homepage copy.
+    const liveMetrics = ['capacitive', 'piezoresistive'].filter(name => states.get(name)?.data).map(name => productMetrics(states.get(name).data));
+    const shared = key => [...new Set(liveMetrics.map(item => item[key]).filter(Boolean))].join(' / ') || '—';
+    if (liveMetrics.length) {
+      setMetric(document.querySelector('.overview-stats > div:nth-child(1) strong'), shared('regions'));
+      setMetric(document.querySelector('.overview-stats > div:nth-child(2) strong'), shared('weight'));
+    }
     for (const name of ['capacitive', 'piezoresistive']) {
       const data = states.get(name)?.data;
       if (!data) continue;
       const card = document.querySelector('.model-card.' + name);
-      replace(card.querySelector('p'), node('span', data.summary));
-      const selected = [...data.specs.values()].filter(item => /sensing points|sampling rate|weight|感知点数|采样率|手套重量/i.test(item.label)).slice(0, 3);
-      replace(card.querySelector('.model-specs'), ...selected.map(item => {
-        const cell = node('div');
-        cell.append(node('strong', item.value), node('span', item.label));
-        return cell;
-      }));
+      const metrics = productMetrics(data);
+      const values = [metrics.points, metrics.rate, name === 'capacitive' ? metrics.threshold : metrics.spatial];
+      card.querySelectorAll('.model-specs strong').forEach((target, i) => setMetric(target, values[i] || '—'));
+      let summary;
+      if (name === 'capacitive' && metrics.rate && metrics.threshold) {
+        const threshold = metrics.threshold.replace(/^<\s*/, '');
+        summary = metrics.threshold.startsWith('<')
+          ? say(`${metrics.rate} Hz 采集频率，指尖法向力检测阈值低于 ${threshold} N。`, `${metrics.rate} Hz acquisition with a fingertip normal-force detection threshold below ${threshold} N.`)
+          : say(`${metrics.rate} Hz 采集频率，指尖法向力检测阈值 ${metrics.threshold} N。`, `${metrics.rate} Hz acquisition with a fingertip normal-force detection threshold of ${metrics.threshold} N.`);
+      } else if (name === 'piezoresistive' && metrics.points && metrics.spatial) {
+        const spatial = metrics.spatial.replace(/^<\s*/, '');
+        summary = metrics.spatial.startsWith('<')
+          ? say(`${metrics.points} 个感知点，指尖空间分辨率小于 ${spatial} mm。`, `${metrics.points} sensing points with fingertip spatial resolution below ${spatial} mm.`)
+          : say(`${metrics.points} 个感知点，指尖空间分辨率 ${metrics.spatial} mm。`, `${metrics.points} sensing points with fingertip spatial resolution of ${metrics.spatial} mm.`);
+      } else summary = say('查看当前产品概览中的技术规格与使用说明。', 'Read the current product overview for specifications and operating details.');
+      replace(card.querySelector('p'), document.createTextNode(summary));
     }
-    replace(document.querySelector('.source-note'), node('span', say('产品摘要和规格来自当前语言的产品概览；详细说明以各原始文档为准。', 'Product summaries and specifications come from the product overviews in this language. Refer to each original document for details.')));
+    replace(document.querySelector('.source-note'), document.createTextNode(say('产品数据来自当前产品概览，各指南均注明对应的文档版本。', 'Product figures come from the current overviews. Document versions are identified in each guide.')));
     const comparison = document.getElementById('comparison');
-    const heading = node('header', '', 'page-heading');
-    heading.append(node('h1', say('型号对比', 'Compare models')));
-    const content = node('div', '', 'word-source');
-    content.append(node('p', say('以下参数直接取自两份产品概览的规格表。未列出的参数不作推断；软件操作说明以用户手册为准。', 'These values come directly from the specification tables in the two product overviews. Missing values are not inferred; consult the user manual for software operation.')));
+    const copy = originalCopy(comparison);
+    const firstNotice = copy.querySelector('.notice p');
+    firstNotice.textContent = say('以下参数来自当前语言的产品概览，未列出的参数不作推断。软件操作说明以适用版本的用户手册为准。', 'Values follow the current product overviews in this language. Missing values are not inferred. Use the applicable user manual for software operation.');
     const products = ['capacitive', 'piezoresistive'].map(name => states.get(name)?.data);
     const keys = new Set(products.flatMap(data => [...data?.specs.keys() || []]));
-    const table = node('table');
-    const head = table.createTHead().insertRow();
-    [say('参数', 'Parameter'), labels().capacitive, labels().piezoresistive].forEach(text => head.append(node('th', text)));
-    const body = table.createTBody();
+    const table = copy.querySelector('.table-wrap table');
+    const body = table.tBodies[0];
+    body.replaceChildren();
     for (const key of keys) {
       const row = body.insertRow();
-      row.append(node('th', products.map(data => data?.specs.get(key)?.label).find(Boolean)));
+      const label = node('th', products.map(data => data?.specs.get(key)?.label).find(Boolean));
+      label.scope = 'row';
+      row.append(label);
       for (const data of products) row.insertCell().textContent = data ? data.specs.get(key)?.value || say('未列出', 'Not specified') : say('暂未加载', 'Not loaded');
     }
-    const wrap = node('div', '', 'table-wrap');
-    wrap.append(table);
-    content.append(wrap);
-    if (!keys.size) content.append(node('p', say('未识别到参数表，请查看产品原文。', 'No specification table was found. Please read the original product documents.')));
-    const versions = node('h2', say('文档版本', 'Document versions'));
-    versions.id = 'comparison-versions';
-    content.append(versions);
+    if (!keys.size) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = 3;
+      cell.textContent = say('未识别到参数表，请查看产品原文。', 'No specification table was found. Please read the original product documents.');
+    }
+    const warning = copy.querySelector('.notice.warning');
+    warning.querySelector('strong').textContent = say('规格说明', 'Specification notes');
+    warning.querySelector('p').textContent = say('对比采用产品规格表中的数值；如原文其他段落给出不同数值，请确认适用条件。', 'This comparison uses the specification tables. If another passage gives a different value, confirm the applicable conditions.');
+    copy.querySelector('#comparison-versions').textContent = say('文档版本', 'Document versions');
+    const versionTable = copy.querySelectorAll('.table-wrap table')[1];
+    versionTable.tHead.rows[0].replaceChildren(...[say('文档', 'Document'), say('版本', 'Version'), say('日期', 'Date')].map(text => node('th', text)));
+    const versionBody = versionTable.tBodies[0];
+    versionBody.replaceChildren();
     for (const name of documents) {
       const data = states.get(name)?.data;
-      const p = node('p', labels()[name] + ' · ' + (data ? metadata(data) || say('当前发布文档', 'Published document') : say('暂未加载', 'Not loaded')));
-      content.append(p);
+      const row = versionBody.insertRow();
+      row.append(node('th', labels()[name]));
+      row.insertCell().textContent = data?.version || '—';
+      row.insertCell().textContent = data?.date || '—';
     }
-    replace(comparison, heading, content);
+    const footerLabel = copy.querySelector('.article-footer > span');
+    if (footerLabel) footerLabel.textContent = say('当前发布文档', 'Published documents');
+    replace(comparison, ...copy.childNodes);
     // Replace historical editorial claims when using live sources.
     const scope = document.getElementById('source-scope');
     for (let item = scope.nextElementSibling; item && item.id !== 'source-offline'; item = item.nextElementSibling) {

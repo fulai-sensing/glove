@@ -61,7 +61,11 @@ async function open(t, { real = false, hash = '', locale = 'en-US' } = {}) {
 async function settled(page) {
   await page.waitForFunction(() => document.querySelector('#document-refresh')?.disabled === false);
 }
-async function refresh(page) { await page.locator('#document-refresh').click(); await settled(page); }
+async function refresh(page) {
+  await page.evaluate(() => { location.hash = '#sources'; });
+  await page.locator('#document-refresh').click();
+  await settled(page);
+}
 
 test('All sections, new chapters, search, summaries, specifications and downloads follow replacements', async t => {
   const { page, files, requests } = await open(t, { hash: '#manual-chapter-18' });
@@ -151,6 +155,7 @@ test('A Chinese-first session restores English titles and ignores late requests 
     await released;
     try { await route.fulfill({ body: await fixture({ manual: true, version: '9.9.9' }) }); } catch { /* cancelled request */ }
   });
+  await page.evaluate(() => { location.hash = '#sources'; });
   await page.locator('#document-refresh').click();
   await requested;
   await page.selectOption('#language-mode', 'zh');
@@ -176,7 +181,7 @@ test('Automatic sixty-second checks still update when HEAD is unavailable', asyn
 test('The six existing Word files render images, tables and navigation in both languages', async t => {
   const { page, context } = await open(t, { real: true, hash: '#calibration' });
   const baseline = await context.newPage();
-  await baseline.route('**/js/oss-documents.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
+  await baseline.route('**/js/oss-documents.js*', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
   await baseline.goto('https://fixture.test/index.html#calibration');
   const navigationSnapshot = current => current.locator('.sidebar .nav-group').evaluateAll(groups => groups.map(group => ({
     title: group.querySelector('p').textContent.trim(),
@@ -199,6 +204,33 @@ test('The six existing Word files render images, tables and navigation in both l
     assert.match(await page.locator('#document-sync-status').textContent(), /3\/3/);
     assert.equal(await page.locator('#document-manual-nav').count(), 0, 'Existing documents use the original grouped navigation');
     assert.deepEqual(await navigationSnapshot(page), await navigationSnapshot(baseline), 'Groups, order, labels, icons and badges match the previous layout');
+    assert.equal(await page.locator('.hero-copy').innerHTML(), await baseline.locator('.hero-copy').innerHTML(), 'The short hero introduction and original markup stay intact');
+    assert.equal(await page.locator('.overview-stats > div').count(), 3);
+    assert.match(await page.locator('.overview-stats').textContent(), /7/);
+    assert.doesNotMatch(await page.locator('.overview-stats').textContent(), /V1\.1/);
+    assert.equal(await page.locator('#sources #document-refresh').count(), 1, 'Update controls belong to the document library');
+    assert.equal(await page.locator('#calibration .page-heading').innerHTML(), await baseline.locator('#calibration .page-heading').innerHTML(), 'Original chapter header and typography are preserved');
+    const style = (current, selector) => current.locator(selector).first().evaluate(el => {
+      const css = getComputedStyle(el);
+      return ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'color', 'marginTop', 'marginBottom', 'paddingTop', 'borderTopWidth'].map(key => css[key]);
+    });
+    assert.deepEqual(await style(page, '#calibration .word-source > p'), await style(baseline, '#calibration > p'), 'Body text uses the original formatting');
+    assert.deepEqual(await style(page, '#calibration .word-source > h2'), await style(baseline, '#calibration > h2'), 'Section headings use the original formatting');
+    await page.evaluate(() => { location.hash = '#overview'; });
+    await baseline.evaluate(() => { location.hash = '#overview'; });
+    await page.locator('#overview').waitFor({ state: 'visible' });
+    await baseline.locator('#overview').waitFor({ state: 'visible' });
+    for (const width of [1440, 2560, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await baseline.setViewportSize({ width, height: 1000 });
+      for (const selector of ['.hero', '.hero-copy > p', '.hero-actions', '.hero-visual', '.overview-stats', '.model-grid']) {
+        const actual = await page.locator(selector).boundingBox();
+        const expected = await baseline.locator(selector).boundingBox();
+        for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(actual[key] - expected[key]) < 1, `${lang}, ${width}px: ${selector} ${key} matches original layout (${actual[key]} vs ${expected[key]})`);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await baseline.setViewportSize({ width: 1440, height: 1000 });
     assert.ok(await page.locator('.word-source img').count() > 10);
     assert.match(await page.locator('#comparison').textContent(), /290/);
     assert.match(await page.locator('#comparison').textContent(), /562/);
@@ -212,6 +244,10 @@ test('The six existing Word files render images, tables and navigation in both l
     await page.keyboard.press('Escape');
   }
   await fs.mkdir(path.join(__dirname, '../../outputs/oss-verification'), { recursive: true });
+  await page.screenshot({ path: path.join(__dirname, '../../outputs/oss-verification/product.png'), fullPage: true });
+  await page.evaluate(() => { location.hash = '#calibration'; });
+  await page.locator('#calibration').waitFor({ state: 'visible' });
+  await page.screenshot({ path: path.join(__dirname, '../../outputs/oss-verification/chapter.png') });
   await page.evaluate(() => { location.hash = '#comparison'; });
   await page.locator('#comparison').waitFor({ state: 'visible' });
   await page.screenshot({ path: path.join(__dirname, '../../outputs/oss-verification/comparison.png'), fullPage: true });
