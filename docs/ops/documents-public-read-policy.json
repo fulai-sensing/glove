@@ -1,0 +1,11 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": ["*"],
+      "Action": ["oss:GetObject"],
+      "Resource": ["acs:oss:*:*:fulai-sensing/fulai_sensing_glove/documents/*"]
+    }
+  ]
+}

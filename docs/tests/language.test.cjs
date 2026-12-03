@@ -7,6 +7,7 @@ const path = require('node:path');
 const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
 const storageKey = 'fulai-documentation-language';
 const calibrationManifest = require('./fixtures/calibration-files.json');
+const calibrationListing = url => url.origin === 'https://oss.fulai.studio' && url.searchParams.get('prefix') === 'fulai_sensing_glove/calibration/';
 // Small independent fixtures: these tests do not need the legacy local originals.
 const calibrationFixtures = new Map(calibrationManifest.files.map(file => [file.name,
   Buffer.from(JSON.stringify({ glove_version: file.version, hand: file.hand, fixture: file.name, values: [1, 2, 3] }))
@@ -52,6 +53,7 @@ async function open(t, locale, setup) {
   const context = await browser.newContext({ locale, reducedMotion: 'reduce' });
   t.after(() => context.close());
   if (setup) await context.addInitScript(setup);
+  await context.route('https://oss.fulai.studio/**', route => route.fulfill({ status: 404 }));
   await context.route('https://oss.fulai.studio/fulai_sensing_glove/**', async route => {
     const requested = route.request().url();
     if (requested === calibrationManifest.bundleUrl) {
@@ -62,7 +64,7 @@ async function open(t, locale, setup) {
     const bytes = requested.startsWith(calibrationManifest.baseUrl) && calibrationFixtures.get(name);
     await route.fulfill({ status: bytes ? 200 : 404, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: bytes || 'missing' });
   });
-  await context.route('https://oss.fulai.studio/?**', route => route.fulfill({
+  await context.route(calibrationListing, route => route.fulfill({
     status: 200, contentType: 'application/xml', headers: { 'Access-Control-Allow-Origin': '*' },
     body: listingXml([...calibrationFixtures].map(([name, bytes]) => ({ name, size: bytes.length })))
   }));
@@ -276,7 +278,7 @@ test('Source documents supports search, shared selection, single JSON and select
   const page = await open(t, 'zh-CN');
   await page.goto(hostedUrl + '#source-calibration-download-title');
   await waitForCatalog(page);
-  const picker = page.locator('#sources .calibration-downloads');
+  const picker = page.locator('#sources .calibration-downloads[data-oss-prefix]');
   assert.equal(await picker.locator('[data-calibration-file]').count(), 37);
   const search = picker.locator('input[type="search"]');
   await search.fill('G-26091801');
@@ -326,7 +328,7 @@ test('Failed selected downloads preserve selection and allow retry without a par
   const page = await open(t, 'zh-CN');
   await page.goto(hostedUrl + '#source-calibration-download-title');
   await waitForCatalog(page);
-  const picker = page.locator('#sources .calibration-downloads');
+  const picker = page.locator('#sources .calibration-downloads[data-oss-prefix]');
   await picker.locator('[data-calibration-file]').nth(0).check();
   await picker.locator('[data-calibration-file]').nth(1).check();
   const names = await picker.locator('[data-calibration-file]:checked').evaluateAll(inputs => inputs.map(input => input.dataset.calibrationFile));
@@ -364,7 +366,7 @@ test('Blocked OSS reads show a direct save link and allow retry', async t => {
   const page = await open(t, 'zh-CN');
   await page.goto(hostedUrl + '#source-calibration-download-title');
   await waitForCatalog(page);
-  const picker = page.locator('#sources .calibration-downloads');
+  const picker = page.locator('#sources .calibration-downloads[data-oss-prefix]');
   const link = picker.locator('.calibration-file a').first();
   const source = await link.getAttribute('href');
   await page.route(source, route => route.abort('accessdenied'));
@@ -382,16 +384,16 @@ test('Blocked OSS reads show a direct save link and allow retry', async t => {
 test('OSS uploads, replacements and deletions update both pickers and the complete ZIP', async t => {
   const page = await open(t, 'zh-CN');
   let files = [{ name: 'new_Left.json', etag: 'v1' }, { name: 'removed_Right.json' }, { name: 'unchanged_Left.json' }];
-  await page.route('https://oss.fulai.studio/?**', route => route.fulfill({ contentType: 'application/xml', body: listingXml(files) }));
+  await page.route(calibrationListing, route => route.fulfill({ contentType: 'application/xml', body: listingXml(files) }));
   const bytes = Buffer.from('{"newUpload":true,"values":[4,5,6]}');
   const objectRequests = [];
-  await page.route('https://oss.fulai.studio/fulai_sensing_glove/**', route => {
+  await page.route('https://oss.fulai.studio/fulai_sensing_glove/calibration/**', route => {
     objectRequests.push(route.request().url());
     return route.fulfill({ contentType: 'application/json', body: bytes });
   });
   await page.goto(hostedUrl + '#source-calibration-download-title');
   await waitForCatalog(page);
-  const picker = page.locator('#sources .calibration-downloads');
+  const picker = page.locator('#sources .calibration-downloads[data-oss-prefix]');
   await picker.locator('[data-calibration-select-all]').check();
   files = [{ name: 'new_Left.json', etag: 'v2' }, { name: 'unchanged_Left.json' }, { name: '批次 2/new_Right.json' }];
   await picker.locator('[data-calibration-refresh]').click();
@@ -415,7 +417,7 @@ test('OSS pagination decodes tokens and paths and excludes unrelated or unsafe o
   const page = await open(t, 'en-US');
   const token = 'page+2/% value';
   const requests = [];
-  await page.route('https://oss.fulai.studio/?**', route => {
+  await page.route(calibrationListing, route => {
     const request = new URL(route.request().url());
     requests.push(request);
     const body = request.searchParams.has('continuation-token')
@@ -436,13 +438,13 @@ test('OSS pagination decodes tokens and paths and excludes unrelated or unsafe o
 test('Denied or interrupted listings stay unusable until a complete refresh succeeds', async t => {
   const page = await open(t, 'en-US');
   let mode = 'denied';
-  await page.route('https://oss.fulai.studio/?**', route => {
+  await page.route(calibrationListing, route => {
     const second = new URL(route.request().url()).searchParams.has('continuation-token');
     if (mode === 'denied' || (mode === 'partial' && second)) return route.fulfill({ status: 403, body: 'AccessDenied' });
     return route.fulfill({ contentType: 'application/xml', body: listingXml([{ name: mode === 'partial' ? 'incomplete.json' : 'complete.json' }], mode === 'partial' ? 'next' : '') });
   });
   await page.goto(hostedUrl + '#source-calibration-download-title');
-  const picker = page.locator('#sources .calibration-downloads');
+  const picker = page.locator('#sources .calibration-downloads[data-oss-prefix]');
   await page.waitForFunction(() => document.querySelector('#sources [data-calibration-catalog-status]').textContent.includes('Could not load'));
   assert.equal(await picker.locator('[data-calibration-bundle]').isDisabled(), true);
   assert.equal(await picker.locator('[data-calibration-file]').count(), 0);
@@ -464,7 +466,7 @@ test('Denied or interrupted listings stay unusable until a complete refresh succ
 
 test('An empty OSS directory has a clear empty state and no download actions', async t => {
   const page = await open(t, 'en-US');
-  await page.route('https://oss.fulai.studio/?**', route => route.fulfill({ contentType: 'application/xml', body: listingXml([]) }));
+  await page.route(calibrationListing, route => route.fulfill({ contentType: 'application/xml', body: listingXml([]) }));
   await page.goto(hostedUrl + '#source-calibration-download-title');
   await page.waitForFunction(() => document.querySelector('#sources [data-calibration-catalog-status]').textContent.includes('No calibration files'));
   assert.equal(await page.locator('#sources [data-calibration-bundle]').isDisabled(), true);
@@ -474,7 +476,7 @@ test('An empty OSS directory has a clear empty state and no download actions', a
 test('Repeated pagination tokens fail without publishing a partial catalog', async t => {
   const page = await open(t, 'en-US');
   let calls = 0;
-  await page.route('https://oss.fulai.studio/?**', route => {
+  await page.route(calibrationListing, route => {
     calls++;
     return route.fulfill({ contentType: 'application/xml', body: listingXml([{ name: 'partial.json' }], 'repeated') });
   });
@@ -488,7 +490,7 @@ test('Visible download pages refresh automatically after sixty seconds', async t
   const page = await open(t, 'en-US');
   await page.clock.install();
   let files = [{ name: 'first.json' }];
-  await page.route('https://oss.fulai.studio/?**', route => route.fulfill({ contentType: 'application/xml', body: listingXml(files) }));
+  await page.route(calibrationListing, route => route.fulfill({ contentType: 'application/xml', body: listingXml(files) }));
   await page.goto(hostedUrl + '#source-calibration-download-title');
   await waitForCatalog(page);
   files.push({ name: 'uploaded-later.json' });

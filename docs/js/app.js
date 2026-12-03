@@ -4,10 +4,14 @@
   const t = window.FulaiI18n.t;
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const pages = $$('.doc-page');
-  const pageMap = new Map(pages.map(page => [page.id, page]));
-  const navigation = $$('.sidebar nav a[data-page]');
-  const order = navigation.map(link => link.dataset.page);
+  let pages, pageMap, navigation, order;
+  function collectPages() {
+    pages = $$('.doc-page');
+    pageMap = new Map(pages.map(page => [page.id, page]));
+    navigation = $$('.sidebar nav a[data-page]').filter(link => !link.hidden);
+    order = navigation.map(link => link.dataset.page);
+  }
+  collectPages();
   const workspace = $('.workspace');
   const sidebar = $('#sidebar');
   const menuToggle = $('#menu-toggle');
@@ -141,7 +145,7 @@
       let sectionId = page.id;
       searchIndex.push({ page: page.id, id: page.id, title: page.dataset.title, heading: '', text: plainText($('.lead', page) || $('.hero-copy p', page) || $('p', page) || page).slice(0, 300), isTitle: true });
       $$('h2,h3,p,li,tbody tr,summary,pre code,figcaption,.checklist-item', page).forEach((node, index) => {
-        if (node.closest('.article-footer,.home-footer,.code-bar')) return;
+        if (node.closest('.article-footer,.home-footer,.code-bar,[hidden]')) return;
         if (node.matches('h2,h3')) {
           heading = plainText(node);
           if (!node.id) node.id = `${page.id}-heading-${index}`;
@@ -195,7 +199,7 @@
     const tokens = query.split(' ').filter(Boolean);
     let results;
     if (!query) {
-      results = ['quick-start', 'calibration', 'csv', 'tcp', 'troubleshooting'].map(id => searchIndex.find(entry => entry.id === id));
+      results = ['quick-start', 'calibration', 'csv', 'tcp', 'troubleshooting'].map(id => searchIndex.find(entry => entry.id === id)).filter(Boolean);
       searchStatus.textContent = t('Popular guides · Search all chapters, specifications, and data fields.');
     } else {
       results = searchIndex.filter(entry => tokens.every(token => entry.haystack.includes(token))).map(entry => {
@@ -258,17 +262,19 @@
     }
   });
 
-  $$('.image-link').forEach(link => link.addEventListener('click', event => {
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.image-link, .word-source img');
+    if (!link) return;
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    const source = $('img', link);
+    const source = link.matches('img') ? link : $('img', link);
     $('#enlarged-image').src = source.getAttribute('src');
     $('#enlarged-image').alt = source.alt;
     $('#enlarged-image').dataset.figure = link.closest('figure')?.id || '';
-    $('#image-dialog-caption').textContent = $('figcaption', link.closest('figure')).textContent;
+    $('#image-dialog-caption').textContent = link.closest('figure')?.querySelector('figcaption')?.textContent || source.alt;
     imageDialog.classList.remove('zoomed');
     showDialog(imageDialog);
-  }));
+  });
   $('#enlarged-image').addEventListener('click', () => imageDialog.classList.toggle('zoomed'));
 
   $$('.copy-button').forEach(button => button.addEventListener('click', async () => {
@@ -296,8 +302,8 @@
   } catch { /* The checklist remains functional without storage. */ }
   function updateChecklist(save = true) {
     const count = checkboxes.filter(checkbox => checkbox.checked).length;
-    $('#checklist-count').textContent = t('{count} of {total} checked', { count, total: checkboxes.length }) + (count === checkboxes.length ? t(' · Complete') : '');
-    $('#checklist-progress').value = count;
+    if ($('#checklist-count')) $('#checklist-count').textContent = t('{count} of {total} checked', { count, total: checkboxes.length }) + (count === checkboxes.length ? t(' · Complete') : '');
+    if ($('#checklist-progress')) $('#checklist-progress').value = count;
     if (save) {
       try { localStorage.setItem(checklistKey, JSON.stringify(checkboxes.map(checkbox => checkbox.checked))); } catch { /* storage optional */ }
     }
@@ -554,14 +560,27 @@
     if (imageDialog.open && image) {
       $('#enlarged-image').src = image.getAttribute('src');
       $('#enlarged-image').alt = image.alt;
-      $('#image-dialog-caption').textContent = $('figcaption', image.closest('figure')).textContent;
+      $('#image-dialog-caption').textContent = image.closest('figure')?.querySelector('figcaption')?.textContent || image.alt;
     }
     $('#toast').classList.remove('visible');
   });
   route(true);
   window.addEventListener('fulai-documentchange', () => {
+    collectPages();
+    if (!activePage?.isConnected) route(true);
+    // A deep link may refer to a chapter that was just loaded from Word.
+    let target;
+    try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* malformed bookmark */ }
+    if (target?.closest('.doc-page') && target.closest('.doc-page') !== activePage) route(true);
+    document.title = `${activePage.dataset.title} | ${t('FULAI Tactile Glove Documentation')}`;
+    $('#breadcrumb-title').textContent = activePage.dataset.title;
+    navigation.forEach(link => {
+      if (link.dataset.page === activePage.id) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
     rebuildSearchIndex();
     renderToc(activePage);
+    renderNeighbors(activePage);
     if (searchDialog.open) renderSearch();
   });
 })();

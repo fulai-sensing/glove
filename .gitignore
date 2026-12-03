@@ -1,0 +1,40 @@
+# Generated manuals, review files, extracted images, and intermediate outputs
+/outputs/
+
+# Local dependencies and Python caches
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Test reports and coverage
+/test-results/
+/playwright-report/
+/coverage/
+.coverage
+.coverage.*
+
+# Local environment and credentials (keep shareable examples)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+/.aws/
+
+# Logs, temporary files, and Office lock files
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+~$*
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
