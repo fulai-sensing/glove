@@ -194,16 +194,19 @@
       const images = [...line.querySelectorAll('img')];
       images.forEach(img => img.remove());
       if (line.textContent.trim()) result.append(line);
+      const paired = images.length > 1;
+      const figure = node('figure', '', paired ? 'figure figure-pair' : 'figure');
+      const imageContainer = paired ? node('div', '', 'figure-pair-images') : figure;
       for (const img of images) {
-        const figure = node('figure', '', 'figure');
         const link = node('a', '', 'image-link');
         link.href = img.src;
         link.setAttribute('aria-label', say('放大图片', 'Enlarge image'));
         link.append(img, node('span', say('放大', 'Enlarge'), 'image-zoom'));
-        figure.append(link);
-        if (img.alt) figure.append(node('figcaption', img.alt));
-        result.append(figure);
+        imageContainer.append(link);
+        if (!paired && img.alt) figure.append(node('figcaption', img.alt));
       }
+      if (paired) figure.append(imageContainer);
+      result.append(figure);
       return result;
     }
     return line;
