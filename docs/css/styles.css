@@ -4,6 +4,7 @@
 #sources .download-list{margin-bottom:14px}
 .word-source img{display:block;max-width:100%;height:auto;margin:1rem auto}
 .word-source .figure{width:fit-content;max-width:min(100%,760px);margin-left:auto;margin-right:auto}
+.word-source .product-layout .figure{width:100%;margin:0}
 .word-source .figure-pair{width:min(100%,760px)}
 .figure-pair-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .figure-pair-images .image-link{min-width:0}

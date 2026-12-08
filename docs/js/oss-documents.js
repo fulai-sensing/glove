@@ -311,7 +311,10 @@
           continue;
         }
         lists.length = 0;
-        if (part.nodeName === 'P' && /^(?:图\s*\d|Figure\s+\d)/i.test(part.textContent.trim()) && content.lastElementChild?.matches('.figure')) {
+        const productCaption = product && content.lastElementChild?.matches('.figure') &&
+          content.querySelectorAll(':scope > .figure').length <= 2 && part.textContent.trim().length < 100;
+        if (part.nodeName === 'P' && content.lastElementChild?.matches('.figure') &&
+          (/^(?:图\s*\d|Figure\s+\d)/i.test(part.textContent.trim()) || productCaption)) {
           const figure = content.lastElementChild;
           figure.querySelector('figcaption')?.remove();
           const caption = node('figcaption');
@@ -329,7 +332,7 @@
           if (!/核心能力|capabilities/i.test(heading.textContent)) continue;
           const grid = node('div', '', 'capabilities');
           let next = heading.nextElementSibling, section;
-          while (next && next.tagName !== 'H2') {
+          while (next && next.tagName !== 'H2' && !next.matches('.figure')) {
             const following = next.nextElementSibling;
             if (next.tagName === 'H3') { section = node('section'); grid.append(section); }
             if (section) section.append(next);

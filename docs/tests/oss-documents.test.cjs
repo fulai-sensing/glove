@@ -239,6 +239,20 @@ test('The six existing Word files render images, tables and navigation in both l
     assert.match(await page.locator('.version-badge').textContent(), /1.1.6/);
     await page.evaluate(() => { location.hash = '#capacitive'; });
     await page.locator('#capacitive.word-source, #capacitive .word-source').waitFor({ state: 'visible' });
+    for (const name of ['capacitive', 'piezoresistive']) {
+      await page.evaluate(id => { location.hash = '#' + id; }, name);
+      await page.locator(`#${name}`).waitFor({ state: 'visible' });
+      const figures = page.locator(`#${name} .word-source > .product-layout > .figure`);
+      assert.equal(await figures.count(), 2, `${name} shows both product figures together`);
+      assert.equal(await figures.nth(0).locator('figcaption').count(), 1);
+      assert.equal(await figures.nth(1).locator('figcaption').count(), 1);
+      const first = await figures.nth(0).boundingBox();
+      const second = await figures.nth(1).boundingBox();
+      assert.ok(Math.abs(first.y - second.y) < 1, `${name} figures align at the top`);
+      assert.ok(Math.abs(first.width - second.width) < 1, `${name} figures occupy equal columns`);
+    }
+    await page.evaluate(() => { location.hash = '#capacitive'; });
+    await page.locator('#capacitive').waitFor({ state: 'visible' });
     await page.locator('#capacitive .word-source img').first().click();
     assert.equal(await page.locator('#image-dialog').getAttribute('open'), '');
     await page.keyboard.press('Escape');
