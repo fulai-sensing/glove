@@ -1,6 +1,6 @@
 # FULAI Tactile Glove Documentation
 
-Open `index.html` directly in a browser, or publish this directory on any static web server. No package installation or build step is needed. Stylesheets, scripts, images, and Word documents use relative paths. The live calibration catalog and JSON downloads require the hosted website and an internet connection. ZIP downloads are generated in the browser from the current OSS files.
+`index.html` now redirects directly to the FULAI Tactile Glove product page at `https://fulai.studio/products.html?product=fulai-tactile-glove`. The remaining files preserve the previous transition guide and its source assets for reference.
 
 ## Files
 
