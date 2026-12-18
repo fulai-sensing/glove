@@ -1,6 +1,6 @@
 # FULAI Tactile Glove Documentation
 
-`index.html` now redirects directly to the FULAI Tactile Glove product page at `https://fulai.studio/products.html?product=fulai-tactile-glove`. The remaining files preserve the previous transition guide and its source assets for reference.
+`index.html` now redirects automatically to the FULAI official website at `https://fulai.studio`. The remaining files preserve the previous transition guide and its source assets for reference.
 
 ## Files
 
